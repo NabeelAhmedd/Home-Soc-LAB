@@ -1,0 +1,40 @@
+// SSH Brute Force Detection
+// Detects source IPs with more than 10 failed SSH password attempts.
+// Index: linux | Sourcetype: linux_secure | Log source: /var/log/auth.log
+//
+// Alert configuration used in this lab:
+//   Schedule: Cron  */5 * * * *  (every 5 minutes)
+//   Time range: Last 15 minutes
+//   Trigger condition: Number of results > 0
+
+index=linux sourcetype="linux_secure" "Failed password"
+| rex field=_raw "from (?<src_ip>\d+\.\d+\.\d+\.\d+)"
+| stats count by src_ip
+| where count > 10
+
+
+// --- Successful login visibility (companion search, same data source) ---
+// Surfaces any successful SSH login, used as a dashboard panel to show
+// whether a brute-force attempt resulted in an actual compromise.
+
+index=linux sourcetype="linux_secure" "Accepted password"
+| rex field=_raw "for (?<user>\S+) from (?<src_ip>\d+\.\d+\.\d+\.\d+)"
+| table _time, user, src_ip
+
+
+// --- Failed attempts over time (dashboard timechart panel) ---
+
+index=linux sourcetype="linux_secure" "Failed password"
+| timechart span=1m count
+
+
+// --- Optional: username extraction variant ---
+// Use this version of the primary detection if per-account breakdown is needed.
+// Handles both "Failed password for <user>" and
+// "Failed password for invalid user <user>" log formats.
+
+index=linux sourcetype="linux_secure" "Failed password"
+| rex field=_raw "from (?<src_ip>\d+\.\d+\.\d+\.\d+)"
+| rex field=_raw "for (invalid user )?(?<user>\S+) from"
+| stats count by src_ip, user
+| where count > 10

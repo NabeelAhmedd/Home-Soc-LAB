@@ -1,0 +1,38 @@
+// Port Scan Detection
+// Detects source IPs that touch more than 20 distinct destination ports,
+// using host firewall (UFW) block logs as the data source.
+// Index: linux | Sourcetype: ufw | Log source: /var/log/ufw.log
+//
+// Alert configuration used in this lab:
+//   Schedule: Cron  */5 * * * *  (every 5 minutes)
+//   Time range: Last 15 minutes
+//   Trigger condition: Number of results > 0
+//
+// Note: UFW's default kernel-level log rate limit (avg 3/min burst 10,
+// set in the ufw-after-logging-input iptables chain) can significantly
+// under-report blocked connections during a fast scan. This was raised
+// in this lab via:
+//   iptables -R ufw-after-logging-input 1 -m limit --limit 60/min \
+//     --limit-burst 100 -j LOG --log-prefix "[UFW BLOCK] " --log-level 4
+// to restore full visibility before running the detection below.
+
+index=linux sourcetype="ufw" "UFW BLOCK"
+| rex field=_raw "SRC=(?<src_ip>\d+\.\d+\.\d+\.\d+).*DPT=(?<dest_port>\d+)"
+| stats dc(dest_port) as unique_ports values(dest_port) as ports_scanned by src_ip
+| where unique_ports > 20
+
+
+// --- Blocked connections over time (dashboard timechart panel) ---
+
+index=linux sourcetype="ufw" "UFW BLOCK"
+| timechart span=1m count
+
+
+// --- Correlated view (optional) ---
+// Combines auth and firewall logs for a single source IP, to review
+// reconnaissance (port scan) and exploitation (SSH brute force) together
+// as one attack timeline.
+
+index=linux (sourcetype="linux_secure" OR sourcetype="ufw") src_ip="192.168.56.103"
+| sort _time
+| table _time, sourcetype, _raw
