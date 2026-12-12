@@ -2,7 +2,7 @@
 
 A self-hosted Security Operations Center (SOC) lab built with Splunk Enterprise, demonstrating end-to-end log ingestion, SPL-based detection engineering, alerting, and incident documentation against simulated SSH brute-force and port-scan attacks.
 
-![Dashboard Screenshot](screenshots/dashboard-screenshot.png)
+![Dashboard Screenshot](screenshots/screenshot_soc)
 
 ---
 
